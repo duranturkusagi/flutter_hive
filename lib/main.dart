@@ -1,10 +1,35 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:hive_flutter/hive_flutter.dart';
+import 'model/ogrenci_model.dart';
 
 void main() async {
+
+
+  WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter('uygulama');
+
+  FlutterSecureStorage secureStorage = const FlutterSecureStorage();
+  var containsEncryptionKey = await secureStorage.containsKey(key: 'key');
+  if (!containsEncryptionKey) {
+    var key = Hive.generateSecureKey();
+    await secureStorage.write(key: 'key', value: base64UrlEncode(key));
+  }
+
+  var encrptionKey = base64Url.decode(await secureStorage.read(key: 'key') ?? 'duran');
+  var sifreliKutu = await Hive.openBox('ozel',encryptionCipher: HiveAesCipher(encrptionKey));
+  await sifreliKutu.put('secret', 'Hive is Cool'); 
+
   await Hive.openBox('test');
+
+  Hive.registerAdapter(OgrenciAdapter());
+  Hive.registerAdapter(GozRenkAdapter());
+  await Hive.openBox<Ogrenci>('ogrenciler');
+
+  await Hive.openLazyBox<Ogrenci>('sayilar');
   runApp(const MyApp());
 }
 
@@ -42,37 +67,52 @@ class _MyHomePageState extends State<MyHomePage> {
     box.add('türkuşağı');
     box.add(true);
     box.add(123);
-    await box.addAll(['liste1', 'liste2', false, 456]);
+    //await box.addAll(['liste1', 'liste2', false, 456]);
 
     await box.put('tc', '12345678910');
     await box.put('tema', 'dark');
-    await box.putAll({'ad': 'Duran', 'soyad': 'Türkuşağı', 'yas': 32});
+   // await box.putAll({'ad': 'Duran', 'soyad': 'Türkuşağı', 'yas': 32});
 
+    debugPrint(box.toMap().toString());
+    debugPrint(box.get('tema'));
+    debugPrint(box.getAt(0));
+    debugPrint(box.length.toString());
+    
+  }
 
+  void _customData() async{
+    var duran = Ogrenci(5, 'Duran', GozRenk.siyah);
+    var kevin = Ogrenci(7, 'Kevin', GozRenk.mavi);
+
+    var box = Hive.box<Ogrenci>('ogrenciler');
+
+    box.add(duran);
+    box.add(kevin);  
+  }
+
+  void _lazyAndEncrytedBox() async{
+
+    var sayilar = Hive.lazyBox<int>('sayilar');
+    for (var i = 0; i < 50; i++) {
+      sayilar.add(i*50);
+    }
+
+    for (var i = 0; i < 50; i++) {
+      debugPrint(sayilar.getAt(i*50).toString());
+    }
     
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    
     return Scaffold(
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
+        
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
         title: Text(widget.title),
       ),
       body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
         child: Column(
           
           mainAxisAlignment: MainAxisAlignment.center,
@@ -86,7 +126,7 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
+        onPressed: _customData,
         tooltip: 'Increment',
         child: const Icon(Icons.add),
       ), // This trailing comma makes auto-formatting nicer for build methods.
